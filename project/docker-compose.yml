@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:15
+    container_name: postgres_db
+    environment:
+      POSTGRES_DB: aforro
+      POSTGRES_USER: aforro_user
+      POSTGRES_PASSWORD: aforro_pass
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aforro_user -d aforro"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    container_name: redis_cache
+
+  web:
+    build: .
+    container_name: django_app
+    working_dir: /app
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  celery:
+    build: .
+    container_name: django_celery
+    working_dir: /app
+    # Note: 'project' here refers to the inner project folder containing settings.py
+    command: celery -A project worker -l info 
+    volumes:
+      - .:/app
+    depends_on:
+      - redis
+      - db
